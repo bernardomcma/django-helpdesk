@@ -631,6 +631,7 @@ def create_object_from_email_message(message, ticket_id, payload, files, logger)
                 ticket = ticket.merged_to
 
     autoreply = is_autoreply(message)
+    reopened_now = False
 
     # New issue, create a new <Ticket> instance
     if ticket is None:
@@ -657,6 +658,7 @@ def create_object_from_email_message(message, ticket_id, payload, files, logger)
     elif ticket.status in helpdesk_settings.EMAIL_REOPEN_STATUSES and not autoreply:
         ticket.status = Ticket.REOPENED_STATUS
         ticket.save()
+        reopened_now = True
 
     f = FollowUp(
         ticket=ticket,
@@ -669,7 +671,7 @@ def create_object_from_email_message(message, ticket_id, payload, files, logger)
         message_id=message_id,
     )
 
-    if ticket.status == Ticket.REOPENED_STATUS:
+    if reopened_now:
         f.new_status = Ticket.REOPENED_STATUS
         f.title = _("Ticket Re-Opened by E-Mail Received from {sender_email}").format(
             sender_email=sender_email

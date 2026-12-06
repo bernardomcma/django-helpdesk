@@ -72,3 +72,19 @@ class ReopenedTicketNotificationTests(TestCase):
         self.assertEqual(len(mail.outbox), 1)
         self.assertIn("(Reopened)", mail.outbox[0].subject)
         self.assertIn("Issue still happening", mail.outbox[0].body)
+
+    def test_send_info_email_uses_updated_templates_when_already_reopened(self):
+        mail.outbox.clear()
+        self.ticket.status = Ticket.REOPENED_STATUS
+        self.ticket.save()
+        followup = FollowUp.objects.create(
+            ticket=self.ticket,
+            title="E-Mail Received",
+            comment="Follow-up reply on already reopened ticket",
+            public=True,
+            new_status=None,
+        )
+        context = safe_template_context(self.ticket)
+        send_info_email("<msg-2@example.com>", followup, self.ticket, context, self.queue, new=False)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("(Updated)", mail.outbox[0].subject)
