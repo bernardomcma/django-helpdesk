@@ -747,10 +747,13 @@ def send_info_email(
         )
     else:
         context.update(comment=f.comment)
+        prefix = (
+            "reopened_" if f.new_status == Ticket.REOPENED_STATUS else "updated_"
+        )
         ticket.send(
             {
-                "submitter": ("updated_submitter", context),
-                "assigned_to": ("updated_owner", context),
+                "submitter": (prefix + "submitter", context),
+                "assigned_to": (prefix + "owner", context),
             },
             sent_to=sent_to,
             fail_silently=True,
@@ -758,7 +761,7 @@ def send_info_email(
         )
         if queue.enable_notifications_on_email_events:
             ticket.send(
-                {"ticket_cc": ("updated_cc", context)},
+                {"ticket_cc": (prefix + "cc", context)},
                 sent_to=sent_to,
                 fail_silently=True,
                 extra_headers=extra_headers,
