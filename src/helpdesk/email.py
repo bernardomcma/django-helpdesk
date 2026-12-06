@@ -631,6 +631,7 @@ def create_object_from_email_message(message, ticket_id, payload, files, logger)
                 ticket = ticket.merged_to
 
     autoreply = is_autoreply(message)
+    reopened_now = False
 
     # New issue, create a new <Ticket> instance
     if ticket is None:
@@ -657,6 +658,7 @@ def create_object_from_email_message(message, ticket_id, payload, files, logger)
     elif ticket.status in helpdesk_settings.EMAIL_REOPEN_STATUSES and not autoreply:
         ticket.status = Ticket.REOPENED_STATUS
         ticket.save()
+        reopened_now = True
 
     f = FollowUp(
         ticket=ticket,
@@ -669,7 +671,7 @@ def create_object_from_email_message(message, ticket_id, payload, files, logger)
         message_id=message_id,
     )
 
-    if ticket.status == Ticket.REOPENED_STATUS:
+    if reopened_now:
         f.new_status = Ticket.REOPENED_STATUS
         f.title = _("Ticket Re-Opened by E-Mail Received from {sender_email}").format(
             sender_email=sender_email
@@ -747,10 +749,13 @@ def send_info_email(
         )
     else:
         context.update(comment=f.comment)
+        prefix = (
+            "reopened_" if f.new_status == Ticket.REOPENED_STATUS else "updated_"
+        )
         ticket.send(
             {
-                "submitter": ("updated_submitter", context),
-                "assigned_to": ("updated_owner", context),
+                "submitter": (prefix + "submitter", context),
+                "assigned_to": (prefix + "owner", context),
             },
             sent_to=sent_to,
             fail_silently=True,
@@ -758,7 +763,7 @@ def send_info_email(
         )
         if queue.enable_notifications_on_email_events:
             ticket.send(
-                {"ticket_cc": ("updated_cc", context)},
+                {"ticket_cc": (prefix + "cc", context)},
                 sent_to=sent_to,
                 fail_silently=True,
                 extra_headers=extra_headers,
